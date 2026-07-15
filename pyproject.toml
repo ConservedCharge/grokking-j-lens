@@ -1,0 +1,19 @@
+[project]
+name = "grokking-j-lens"
+version = "0.1.0"
+description = "J-lens structural metrics as order parameters for the grokking phase transition"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "torch==2.7.*",
+    "numpy",
+    "matplotlib",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cu126" }
+
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true

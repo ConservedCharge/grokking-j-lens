@@ -1,0 +1,13 @@
+# checkpoints are large-ish and reproducible from train.py
+checkpoints/
+
+# uv / python
+.venv/
+__pycache__/
+*.pyc
+
+# OS
+.DS_Store
+
+# logs
+*.log
