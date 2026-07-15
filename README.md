@@ -5,7 +5,7 @@
 Do the structural metrics of the J-lens (Gurnee, Sofroniew, et al., 2026) act
 as order parameters for the grokking phase transition? And how does their
 timing scale with weight decay: as $\lambda^{-1}$ — fixed
-$\tilde{t} = \eta\lambda t$, the scaling the grokking onset itself obeys — or
+${\tilde{t} = \eta\lambda t}$, the scaling the grokking onset itself obeys — or
 independently of $\lambda$?
 
 ## tl;dr
@@ -21,13 +21,13 @@ scale-invariant, so this is not weight-decay norm shrinkage. The collapse
 runs on **two clocks**: a sharp early crash at a weakly $\lambda$-dependent
 raw time ($\sim\!1$–$2$k steps — largely a uniform logit offset the softmax
 is exactly blind to), and the settling to the low-rank generalizing value on
-the $\tilde{t} = \eta\lambda t$ clock, coincident with $t_{\text{grok}}$.
+the ${\tilde{t} = \eta\lambda t}$ clock, coincident with $t_{\text{grok}}$.
 The J-lens structural metrics behave as **order parameters for an
 algorithmic phase transition** — provided the two timescales are kept
 separate.
 
 Notation: $\eta$ — learning rate (global step size); $\lambda$ — weight
-decay strength; $t$ — training step; $\tilde{t} \equiv \eta\lambda t$ — the
+decay strength; $t$ — training step; ${\tilde{t} \equiv \eta\lambda t}$ — the
 rescaled clock.
 
 ## Background
