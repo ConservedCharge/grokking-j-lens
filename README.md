@@ -16,10 +16,10 @@ For a 1-layer modular-addition transformer I track
 $M = W_U J_{\text{mid}}$ — the unembedding composed with the exact
 input-averaged Jacobian of the MLP block (the "J-lens" read-out). Its
 effective rank, the participation ratio $\mathrm{PR}(M)$ of the singular
-values, falls from $\sim\!48$ to $\sim\!5$ across grokking; PR is
+values, falls from ${\sim 48}$ to ${\sim 5}$ across grokking; PR is
 scale-invariant, so this is not weight-decay norm shrinkage. The collapse
 runs on **two clocks**: a sharp early crash at a weakly $\lambda$-dependent
-raw time ($\sim\!1$–$2$k steps — largely a uniform logit offset the softmax
+raw time ($\sim 1\text{–}2 \mathrm{k}$ steps — largely a uniform logit offset the softmax
 is exactly blind to), and the settling to the low-rank generalizing value on
 the ${\tilde{t} = \eta\lambda t}$ clock, coincident with $t_{\text{grok}}$.
 The J-lens structural metrics behave as **order parameters for an

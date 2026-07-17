@@ -1,6 +1,6 @@
 # checkpoints are large-ish and reproducible from train.py
 checkpoints/
-
+archive/
 # uv / python
 .venv/
 __pycache__/

@@ -38,6 +38,10 @@ TAGS = ["wd0.25", "wd0.5", "wd1", "wd2", "wd4"]
 OUT_FIG = Path("figures/control_wu")
 okabe = {"PR(W_U)": "#0072B2", "PR(J_mid-I)": "#E69F00", "PR(M)": "#009E73"}
 OI_VERM, OI_BLACK, OI_SKY = "#D55E00", "#000000", "#56B4E9"  # slingshot / train / test
+# distinct glyph per curve (redundant with color, for CVD / grayscale); PR(M)="o"
+# matches figures.py / checks.py. Subsampled so markers stay sparse on the grid.
+PR_MARKER = {"PR(W_U)": "^", "PR(J_mid-I)": "s", "PR(M)": "o"}
+MARKEVERY = 8
 
 
 def t_grok_from_train(tag):
@@ -189,7 +193,8 @@ def main():
 
         axp = axes[0, j]  # PR panel
         for name, pr in [("PR(W_U)", pr_wu), ("PR(J_mid-I)", pr_jmlp), ("PR(M)", pr_m)]:
-            axp.plot(step, pr, "-o", ms=2.5, color=okabe[name], label=name)
+            axp.plot(step, pr, "-", marker=PR_MARKER[name], markevery=MARKEVERY,
+                     ms=3, color=okabe[name], label=name)
         axp.set_xscale("log")
         axp.set_ylim(0, 63)
         axp.axvline(tg, color="k", ls="--", lw=1, alpha=0.7)
@@ -201,8 +206,10 @@ def main():
 
         axl = axes[1, j]  # loss panel (log-y)
         stp, tl, te = load_train(tag)
-        axl.plot(stp, tl, "-", color=OI_BLACK, lw=1.2, label="train loss")
-        axl.plot(stp, te, "-", color=OI_SKY, lw=1.2, label="test loss")
+        axl.plot(stp, tl, "-", marker="s", markevery=MARKEVERY, ms=3,
+                 color=OI_BLACK, lw=1.2, label="train loss")
+        axl.plot(stp, te, "-", marker="^", markevery=MARKEVERY, ms=3,
+                 color=OI_SKY, lw=1.2, label="test loss")
         axl.set_xscale("log")
         axl.set_yscale("log")
         axl.axvline(tg, color="k", ls="--", lw=1, alpha=0.7)

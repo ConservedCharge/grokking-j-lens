@@ -37,9 +37,8 @@ LR = 1e-3
 BETAS = (0.9, 0.98)
 WEIGHT_DECAY = 1.0  # this is lambda
 N_STEPS = 40_000  # baseline (lambda = 1); sweep uses ~40k/lambda capped 250k
-CKPT_DENSE_UNTIL = 100  # checkpoint every 10 steps up to here...
-CKPT_DENSE_EVERY = 10
-CKPT_RATIO = 1.1  # ...then geometric spacing
+CKPT_START = 1  # log-uniform grid: geometric from step 1...
+CKPT_RATIO = 1.05  # ...deduped, so every integer step < 1/(ratio-1) ~ 20 is kept
 ANSWER_POS = 2  # loss + Jacobian live at the '=' position
 # -----------------------------------------------------------------------------
 
@@ -116,18 +115,16 @@ def make_data(p=P, train_frac=TRAIN_FRAC, seed=SEED, device="cpu"):
     return (to(x[tr]), to(y[tr]), to(x[te]), to(y[te]), to(x), to(y))
 
 
-def checkpoint_steps(
-    n_steps,
-    dense_until=CKPT_DENSE_UNTIL,
-    dense_every=CKPT_DENSE_EVERY,
-    ratio=CKPT_RATIO,
-):
-    steps = set(range(0, min(dense_until, n_steps) + 1, dense_every))
-    s = float(dense_until)
+def checkpoint_steps(n_steps, start=CKPT_START, ratio=CKPT_RATIO):
+    # Log-uniform checkpoint grid: geometric steps from `start`, deduped by
+    # rounding. Below s ~ 1/(ratio-1) the rounded steps coincide, so every
+    # early integer step is stored; beyond it the grid is uniform in log t,
+    # the axis every clock / log-log slope test in this repo lives on.
+    steps = {0, n_steps}
+    s = float(start)
     while s <= n_steps:
         steps.add(int(round(s)))
         s *= ratio
-    steps.add(n_steps)
     return sorted(steps)
 
 

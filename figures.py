@@ -43,7 +43,18 @@ OI = {
     "blue": "#0072B2",
     "verm": "#D55E00",
     "purple": "#CC79A7",
+    "gray": "#999999",
 }
+
+# Redundant (non-color) channel: a distinct glyph per curve so every figure
+# survives colorblind vision and grayscale printing, not just the Okabe-Ito
+# palette. Subsampled via MARKEVERY so the glyphs read as sparse landmarks on
+# the dense geometric checkpoint grid (integer markevery on a log-uniform grid
+# lands them roughly log-evenly). t_grok is reserved to dashed reference lines,
+# so it must never leak into the data-curve style.
+MARKERS = ["o", "s", "^", "D", "v", "P"]
+MARKEVERY = 8
+MS = 3
 # ------------------------------------------------------------------
 
 
@@ -104,6 +115,26 @@ def grok_line(ax, tg: float | None, color=OI["black"]):
     )
 
 
+def rug(ax, xs, color=OI["black"], height=0.025, lw=0.5, alpha=0.6):
+    """One rug of the shared sampling grid along the bottom spine: x in data
+    coords, y in axes coords (get_xaxis_transform). A single rug suffices
+    because every curve on the axes rides the same checkpoint grid. Drops
+    step 0, which the log x-scale cannot render anyway."""
+    xs = np.asarray(xs)
+    xs = xs[xs > 0]
+    ax.vlines(
+        xs,
+        0.0,
+        height,
+        transform=ax.get_xaxis_transform(),
+        color=color,
+        lw=lw,
+        alpha=alpha,
+        clip_on=False,
+        zorder=1,
+    )
+
+
 def savefig(fig, name: str):
     FIGDIR.mkdir(exist_ok=True)
     for ext in ("png", "pdf"):
@@ -144,8 +175,12 @@ def panel_A(tag: str):
     tg = t_grok(tr)
 
     fig, ax = plt.subplots(figsize=(6.5, 4.2))
-    ax.plot(tr["step"], tr["train_acc"], color=OI["blue"], label="train acc")
-    ax.plot(tr["step"], tr["test_acc"], color=OI["sky"], label="test acc")
+    # train/test acc are two blue hues (the hardest colorblind pair); distinct
+    # markers carry the distinction so it does not rest on hue alone.
+    ax.plot(tr["step"], tr["train_acc"], color=OI["blue"], marker="s",
+            markevery=MARKEVERY, ms=MS, label="train acc")
+    ax.plot(tr["step"], tr["test_acc"], color=OI["sky"], marker="^",
+            markevery=MARKEVERY, ms=MS, label="test acc")
     ax.set_xscale("log")
     ax.set_xlabel("training step $t$")
     ax.set_ylabel("accuracy")
@@ -154,10 +189,13 @@ def panel_A(tag: str):
     axr = ax.twinx()
     axr.spines["right"].set_visible(True)
     axr.grid(False)
-    axr.plot(an["step"], an["PR"], color=OI["verm"], marker="o", ms=3, label="PR(M)")
+    axr.plot(an["step"], an["PR"], color=OI["verm"], marker="o",
+             markevery=MARKEVERY, ms=MS, label="PR(M)")
     axr.set_ylabel("PR(M)  (effective rank)", color=OI["verm"])
     axr.tick_params(axis="y", colors=OI["verm"])
 
+    # single black rug of the shared checkpoint grid (all three curves sample it)
+    rug(ax, tr["step"], alpha=0.3)
     grok_line(ax, tg)
 
     l1, la1 = ax.get_legend_handles_labels()
@@ -179,34 +217,18 @@ def panel_B(tag: str):
     keys = json.loads((RESULTS / "key_freqs.json").read_text())["key_freqs"]
 
     fig, ax = plt.subplots(figsize=(6.5, 4.2))
-    ax.plot(
-        an["step"],
-        an["e_key"],
-        color=OI["green"],
-        marker="o",
-        ms=3,
-        label=f"key freqs {keys}",
-    )
-    ax.plot(
-        an["step"],
-        an["e_other"],
-        color=OI["orange"],
-        marker="s",
-        ms=3,
-        label="other freqs",
-    )
-    ax.plot(
-        an["step"],
-        an["e_uniform"],
-        color=OI["purple"],
-        marker="^",
-        ms=3,
-        label="uniform (k = 0)",
-    )
+    ax.plot(an["step"], an["e_key"], color=OI["green"], marker="o",
+            markevery=MARKEVERY, ms=MS, label=f"key freqs {keys}")
+    ax.plot(an["step"], an["e_other"], color=OI["orange"], marker="s",
+            markevery=MARKEVERY, ms=MS, label="other freqs")
+    ax.plot(an["step"], an["e_uniform"], color=OI["purple"], marker="^",
+            markevery=MARKEVERY, ms=MS, label="uniform (k = 0)")
     ax.set_xscale("log")
     ax.set_xlabel("training step $t$")
     ax.set_ylabel(r"energy fraction of $\|M_p\|_F^2$")
     ax.set_ylim(-0.03, 1.03)
+    # single black rug of the shared checkpoint grid (all three curves sample it)
+    rug(ax, an["step"], alpha=0.3)
     grok_line(ax, tg)
     ax.legend(loc="center left")
     ax.set_title(r"Fourier energy fractions of $M_p$ ($\lambda=1$)")
@@ -236,17 +258,18 @@ def panel_C(tags: list[str]):
     runs.sort(key=lambda r: r[0])  # ascending lambda for stable colors/legend
 
     lams = []
-    for (lam, eta, an, tr, tag), c in zip(runs, palette):
+    # marker per λ redundantly encodes the sweep variable alongside color
+    for (lam, eta, an, tr, tag), c, mk in zip(runs, palette, MARKERS):
         lams.append(lam)
         step = an["step"]
-        axt.plot(step, an["PR"], color=c, marker="o", ms=2.5, label=f"λ={lam:g}")
-        axs.plot(
-            eta * lam * step, an["PR"], color=c, marker="o", ms=2.5, label=f"λ={lam:g}"
-        )
+        axt.plot(step, an["PR"], color=c, marker=mk, markevery=MARKEVERY,
+                 ms=MS, label=f"λ={lam:g}")
+        axs.plot(eta * lam * step, an["PR"], color=c, marker=mk,
+                 markevery=MARKEVERY, ms=MS, label=f"λ={lam:g}")
         tg = t_grok(tr)
         if tg:
-            axt.axvline(tg, color=c, ls=":", lw=1.0, alpha=0.5)
-            axs.axvline(eta * lam * tg, color=c, ls=":", lw=1.0, alpha=0.5)
+            axt.axvline(tg, color=c, ls="--", lw=1.0, alpha=0.5)
+            axs.axvline(eta * lam * tg, color=c, ls="--", lw=1.0, alpha=0.5)
 
     for ax, xl in (
         (axt, "raw step $t$"),

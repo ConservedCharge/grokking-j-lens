@@ -113,7 +113,7 @@ results/  figures/  checkpoints/(gitignored)  README.md
 - Task: c = (a + b) mod p, p = 113; sequence [a, b, =]; vocab 114; cross-entropy on the final position only. Model: 1-layer transformer, d_model = 128, 4 heads, d_head = 32, d_mlp = 512, ReLU, learned positional embeddings, no LayerNorm, no biases (load-bearing: keeps the averaged Jacobian closed-form; also means nothing in the pipeline suppresses the offset mode — see Standing analysis rules).
 - Data: 30% of the p² pairs as train (fixed-seed split); full batch.
 - Optimizer: AdamW, η = 1e-3, betas (0.9, 0.98), weight decay λ; sweep λ ∈ {0.25, 0.5, 1, 2, 4}, step budget ≈ 40k/λ capped at 250k.
-- Checkpoints: every 10 steps to 100, then geometric (ratio ≈ 1.1).
+- Checkpoints: geometric from step 1, ratio ≈ 1.05 (log-uniform; every step ≤ 20 stored).
 - Conventions: t_grok = first step with test acc > 0.9; t*(X) = first checkpoint with PR(X) < θ, θ = 15 default; t̃ = ηλt; slingshot flag = train loss > 5× running minimum; frozen key-frequency set {1, 2, 18, 38, 44} from the final λ=1 checkpoint, reused everywhere by design.
 
 ## Jacobian & metrics (the core)

@@ -15,13 +15,12 @@
   ],
   "WEIGHT_DECAY": 1.0,
   "N_STEPS": 40000,
-  "CKPT_DENSE_UNTIL": 100,
-  "CKPT_DENSE_EVERY": 10,
-  "CKPT_RATIO": 1.1,
+  "CKPT_START": 1,
+  "CKPT_RATIO": 1.05,
   "ANSWER_POS": 2,
   "TAG": "wd1",
   "DEVICE": "cuda",
-  "N_CHECKPOINTS": 74,
+  "N_CHECKPOINTS": 178,
   "N_TRAIN": 3830,
   "N_TEST": 8939
 }

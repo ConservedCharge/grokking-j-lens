@@ -62,6 +62,7 @@ OI = {
     "verm": "#D55E00",
     "purple": "#CC79A7",
 }
+MARKEVERY = 8  # subsample per-curve markers so glyphs stay sparse on the grid
 # -----------------------------------------------------------------------------
 
 
@@ -455,6 +456,7 @@ def check4_embedding(data, device):
         col(a, "emb_key"),
         color=OI["purple"],
         marker="^",
+        markevery=MARKEVERY,
         ms=3,
         label=f"emb. key-freq fraction {sorted(KEY_FREQS)}",
     )
@@ -469,13 +471,15 @@ def check4_embedding(data, device):
     axr = ax.twinx()
     axr.spines["right"].set_visible(True)
     axr.grid(False)
-    axr.plot(step, col(a, "PR_M"), color=OI["green"], marker="o", ms=2.5, label="PR(M)")
+    axr.plot(step, col(a, "PR_M"), color=OI["green"], marker="o",
+             markevery=MARKEVERY, ms=3, label="PR(M)")
     axr.plot(
         step,
         col(a, "PR_Jm"),
         color=OI["orange"],
         marker="s",
-        ms=2.5,
+        markevery=MARKEVERY,
+        ms=3,
         label=r"PR($J_{mid}-I$)",
     )
     axr.set_ylabel("participation ratio")
