@@ -1,13 +1,18 @@
-"""results/*.csv -> figures/panel_{A,B,C}.{png,pdf}.
+"""results/*.csv -> figures/panel_{A,B,C,D}.{png,pdf}.
 
 Panel A: train/test accuracy (left axis) + PR(M) order parameter (right axis).
 Panel B: Fourier energy fractions of M_p (key / other / uniform).
 Panel C: the PR(M) order parameter across the weight-decay sweep, plotted vs raw
          step t (left) and vs the rescaled clock t̃ = eta*lambda*t (right) — the
          collapse test. Rendered only when >=2 sweep tags are present.
+Panel D: the W_U control — PR(M) decomposed against PR(W_U) and PR(J_mid - I),
+         plus the offset-centered PR(C M_p), which is the only one of the four
+         whose crossing time may be read as functional (see the centering rule).
 
 Reads results/analysis_<tag>.csv (metrics), results/train_<tag>.csv (accuracy),
-and results/train_<tag>.json (config: LR=eta, WEIGHT_DECAY=lambda).
+results/train_<tag>.json (config: LR=eta, WEIGHT_DECAY=lambda),
+results/control_wu_<tag>.csv (PR decomposition) and results/checks_<tag>.csv
+(centered PR).
 
 Tag / symbol glossary:
   wd       weight decay λ (AdamW); the sweep variable. Tag "wd1" = λ=1.0
@@ -30,8 +35,9 @@ import matplotlib.pyplot as plt
 # --- config -------------------------------------------------------
 RESULTS = Path("results")
 FIGDIR = Path("figures")
-BASELINE = "wd1"  # tag used for the single-run panels A, B
+BASELINE = "wd1"  # tag used for the single-run panels A, B, D
 GROK_ACC = 0.9  # test-acc threshold defining t_grok
+THETA = 15  # PR threshold defining the crossing time t*(X); matches checks.py
 
 # Okabe-Ito colorblind-safe palette
 OI = {
@@ -94,6 +100,14 @@ def t_grok(train: dict) -> float | None:
     """First step with test_acc > GROK_ACC, else None (never groks in window)."""
     hit = np.where(train["test_acc"] > GROK_ACC)[0]
     return float(train["step"][hit[0]]) if len(hit) else None
+
+
+def t_star(step: np.ndarray, pr: np.ndarray, theta: float = THETA) -> float | None:
+    """First step with PR < theta, else None. Same definition as checks.py:tstar
+    (duplicated rather than imported: checks.py pulls in torch, and this module
+    stays a pure CSV -> figure script)."""
+    hit = np.where(pr < theta)[0]
+    return float(step[hit[0]]) if len(hit) else None
 
 
 def grok_line(ax, tg: float | None, color=OI["black"]):
@@ -165,6 +179,23 @@ CAP_C = (
     "**Panel C — collapse of the order parameter under the rescaled clock.** "
     "PR(M) across the weight-decay sweep (lambda in {lams}), plotted vs raw step "
     "t (left) and vs the rescaled clock t̃ = eta*lambda*t (right). {verdict}"
+)
+CAP_D = (
+    "**Panel D — the W_U control.** Participation ratio of the three factors of "
+    "M = W_U J_mid at lambda=1: the unembedding weight PR(W_U) (parameter space), "
+    "the pure MLP Jacobian PR(J_mid - I) (function space: it depends on the data "
+    "through the mean gate g_bar), and the J-lens observable PR(M). Fourth curve: "
+    "PR(C M_p), the residue-restricted observable with the softmax offset mode "
+    "projected out by C = I_p - (1/p)11^T. Dotted horizontal line: the crossing "
+    "threshold theta = {theta:g} defining t*(X); dashed vertical line: t_grok = "
+    "{tg:.0f}. Init -> final: PR(W_U) {wu0:.1f} -> {wu1:.1f}, PR(J_mid - I) "
+    "{jm0:.1f} -> {jm1:.1f}, PR(M) {m0:.1f} -> {m1:.1f}. Crossing times: "
+    "t*(M) = {t_m:.0f}, t*(J_mid - I) = {t_jm:.0f}, t*(C M_p) = {t_cmp:.0f}, "
+    "t*(W_U) = {t_wu:.0f}. Observation: all three factors reach a comparable "
+    "low-rank endpoint, so the collapse is not absent from W_U; the raw curves "
+    "separate in timing by {lead_raw:.1f}x (t*(M) vs t*(W_U)) but that separation "
+    "is carried by the offset mode -- once it is projected out the lead is "
+    "{lead_cen:.2f}x."
 )
 
 
@@ -283,17 +314,68 @@ def panel_C(tags: list[str]):
     axs.legend(loc="upper right", title="weight decay")
     fig.suptitle("Order-parameter collapse under the rescaled clock")
     savefig(fig, "panel_C")
+    tg_all = np.array([eta * lam * t_grok(tr) for lam, eta, _, tr, _ in runs])
+    raw = np.array([t_grok(tr) for _, _, _, tr, _ in runs])
     verdict = (
         "Observation: the grokking onset collapses under the rescaled clock — "
-        "t_grok spans 985→18906 steps in raw t (19x) but only t̃ in 3.9–5.5 "
-        "(mean 4.8, 11% spread) under t̃ = eta*lambda*t, and the sharp PR(M) drop to "
-        "its post-grok value (≈5) aligns across all lambda near t̃ ≈ 4–5. The early "
-        "PR(M) shoulder (≈30, at raw t ≈ 30–100) does not collapse: it fans out in "
-        "t̃, being set by raw optimization steps rather than eta*lambda*t. "
-        "Interpretation: the rescaled clock captures the condensation timescale of "
-        "the algorithmic phase transition, not the initial optimization transient."
+        f"t_grok spans {raw.min():.0f}→{raw.max():.0f} steps in raw t "
+        f"({raw.max()/raw.min():.1f}x) but only t̃ in {tg_all.min():.1f}–"
+        f"{tg_all.max():.1f} (mean {tg_all.mean():.2f}, "
+        f"{100*tg_all.std()/tg_all.mean():.0f}% spread) under t̃ = eta*lambda*t, and "
+        "the sharp PR(M) drop to its post-grok value (≈5) aligns across all lambda "
+        "near t̃ ≈ 4–5. The early PR(M) shoulder (≈30, at raw t ≈ 30–100) does not "
+        "collapse: it fans out in t̃, being set by raw optimization steps rather "
+        "than eta*lambda*t. Interpretation: the rescaled clock captures the "
+        "condensation timescale of the algorithmic phase transition, not the "
+        "initial optimization transient."
     )
     return CAP_C.format(lams=sorted(lams), verdict=verdict)
+
+
+def panel_D(tag: str):
+    """PR decomposition of M = W_U J_mid, plus the offset-centered control."""
+    cw = load_csv(RESULTS / f"control_wu_{tag}.csv")
+    ck = load_csv(RESULTS / f"checks_{tag}.csv")
+    tr = load_csv(RESULTS / f"train_{tag}.csv")
+    tg = t_grok(tr)
+
+    # colors follow control_wu.py (W_U blue / J_mid-I orange / M green); the
+    # centered control gets the fourth hue and the fourth glyph.
+    curves = [
+        ("PR($W_U$)", cw["step"], cw["PR_WU"], OI["blue"], "^"),
+        ("PR($J_{mid}-I$)", cw["step"], cw["PR_Jmlp"], OI["orange"], "s"),
+        ("PR($M$)", cw["step"], cw["PR_M"], OI["green"], "o"),
+        ("PR($C M_p$)  (offset removed)", ck["step"], ck["PR_CMp"], OI["purple"], "D"),
+    ]
+
+    fig, ax = plt.subplots(figsize=(6.5, 4.2))
+    for label, step, pr, color, mk in curves:
+        ax.plot(step, pr, color=color, marker=mk, markevery=MARKEVERY, ms=MS,
+                label=label)
+    ax.axhline(THETA, color=OI["gray"], ls=":", lw=1.2)
+    # x in axes coords, y in data coords: pins the label to the threshold line
+    ax.text(0.015, THETA, rf"$\theta={THETA:g}$", color=OI["gray"], fontsize=8,
+            va="bottom", ha="left", transform=ax.get_yaxis_transform())
+    ax.set_xscale("log")
+    ax.set_xlabel("training step $t$")
+    ax.set_ylabel("participation ratio (effective rank)")
+    ax.set_ylim(0, 63)
+    rug(ax, cw["step"], alpha=0.3)
+    grok_line(ax, tg)
+    ax.legend(loc="lower left", fontsize=8)
+    ax.set_title(r"PR decomposition of $M = W_U J_{mid}$ ($\lambda=1$)")
+    savefig(fig, "panel_D")
+
+    ts = {k: t_star(s, pr) for k, (_, s, pr, _, _) in
+          zip(("WU", "Jm", "M", "CMp"), curves)}
+    return CAP_D.format(
+        theta=THETA, tg=tg or float("nan"),
+        wu0=cw["PR_WU"][0], wu1=cw["PR_WU"][-1],
+        jm0=cw["PR_Jmlp"][0], jm1=cw["PR_Jmlp"][-1],
+        m0=cw["PR_M"][0], m1=cw["PR_M"][-1],
+        t_m=ts["M"], t_jm=ts["Jm"], t_cmp=ts["CMp"], t_wu=ts["WU"],
+        lead_raw=ts["WU"] / ts["M"], lead_cen=ts["WU"] / ts["CMp"],
+    )
 
 
 if __name__ == "__main__":
@@ -305,6 +387,13 @@ if __name__ == "__main__":
 
     print("\n" + panel_A(BASELINE))
     print("\n" + panel_B(BASELINE))
+
+    need_D = [f"control_wu_{BASELINE}.csv", f"checks_{BASELINE}.csv"]
+    missing_D = [f for f in need_D if not (RESULTS / f).exists()]
+    if not missing_D:
+        print("\n" + panel_D(BASELINE))
+    else:
+        print(f"\n[panel_D skipped: missing {missing_D} — run control_wu.py / checks.py]")
 
     if len(tags) >= 2:
         print("\n" + panel_C(tags))

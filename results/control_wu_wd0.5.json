@@ -1,0 +1,39 @@
+{
+  "source_script": "control_wu.py",
+  "tag": "wd0.5",
+  "columns": [
+    "step",
+    "PR_WU",
+    "PR_Jmlp",
+    "PR_M"
+  ],
+  "n_checkpoints": 192,
+  "PR": "analyze.singular_metrics: (sum sigma^2)^2 / sum sigma^4",
+  "J_mid": "I + W_out @ diag(g_bar) @ W_in, g_bar over the full p^2 grid",
+  "train_config": {
+    "SEED": 0,
+    "P": 113,
+    "VOCAB": 114,
+    "D_MODEL": 128,
+    "N_HEADS": 4,
+    "D_HEAD": 32,
+    "D_MLP": 512,
+    "N_CTX": 3,
+    "TRAIN_FRAC": 0.3,
+    "LR": 0.001,
+    "BETAS": [
+      0.9,
+      0.98
+    ],
+    "WEIGHT_DECAY": 0.5,
+    "N_STEPS": 80000,
+    "CKPT_START": 1,
+    "CKPT_RATIO": 1.05,
+    "ANSWER_POS": 2,
+    "TAG": "wd0.5",
+    "DEVICE": "cuda",
+    "N_CHECKPOINTS": 192,
+    "N_TRAIN": 3830,
+    "N_TEST": 8939
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "source_script": "eq_leak.py",
+  "tag": "wd1",
+  "columns": [
+    "step",
+    "p_eq_mean",
+    "p_eq_max",
+    "p_eq_mean_grid",
+    "align_res",
+    "align_res_ag",
+    "align_all",
+    "align_res_ex_mean",
+    "align_res_ex_max",
+    "analytic_err",
+    "cos_mbar_meq",
+    "norm_ratio_meq",
+    "frac_perp"
+  ],
+  "n_checkpoints": 178,
+  "u_res": "(1_p, 0)/sqrt(p): uniform over residues, zero on '='",
+  "u_all": "1_V/sqrt(V): uniform over all V logits (exact zero mode)",
+  "u_res_dot_u_all": 0.9956043743251827,
+  "gradient": "autograd dL/dZ, Z = logits[:, ANSWER_POS], train set, CrossEntropyLoss(reduction='mean')",
+  "train_config": {
+    "SEED": 0,
+    "P": 113,
+    "VOCAB": 114,
+    "D_MODEL": 128,
+    "N_HEADS": 4,
+    "D_HEAD": 32,
+    "D_MLP": 512,
+    "N_CTX": 3,
+    "TRAIN_FRAC": 0.3,
+    "LR": 0.001,
+    "BETAS": [
+      0.9,
+      0.98
+    ],
+    "WEIGHT_DECAY": 1.0,
+    "N_STEPS": 40000,
+    "CKPT_START": 1,
+    "CKPT_RATIO": 1.05,
+    "ANSWER_POS": 2,
+    "TAG": "wd1",
+    "DEVICE": "cuda",
+    "N_CHECKPOINTS": 178,
+    "N_TRAIN": 3830,
+    "N_TEST": 8939
+  }
+}

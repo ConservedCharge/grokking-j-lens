@@ -25,6 +25,7 @@ Observation only; interpretation stays in the README.
 """
 
 import csv
+import json
 from pathlib import Path
 
 import numpy as np
@@ -69,11 +70,29 @@ def compute_tag(tag, grid_x, device):
         pr_m, _, _ = singular_metrics(M)
         rows.append((step, pr_wu, pr_jmlp, pr_m))
     a = np.array(rows, dtype=float)
+    cols = ["step", "PR_WU", "PR_Jmlp", "PR_M"]
     out = Path(f"results/control_wu_{tag}.csv")
     with open(out, "w", newline="") as fh:
         w = csv.writer(fh)
-        w.writerow(["step", "PR_WU", "PR_Jmlp", "PR_M"])
+        w.writerow(cols)
         w.writerows(rows)
+    # sibling config+seed record: the CSV format stays bare (as analysis_*.csv),
+    # the provenance lives here, mirroring results/train_<tag>.json.
+    Path(f"results/control_wu_{tag}.json").write_text(
+        json.dumps(
+            {
+                "source_script": "control_wu.py",
+                "tag": tag,
+                "columns": cols,
+                "n_checkpoints": len(rows),
+                "PR": "analyze.singular_metrics: (sum sigma^2)^2 / sum sigma^4",
+                "J_mid": "I + W_out @ diag(g_bar) @ W_in, g_bar over the full p^2 grid",
+                "train_config": json.loads(Path(f"results/train_{tag}.json").read_text()),
+            },
+            indent=2,
+        )
+        + "\n"
+    )
     return a
 
 
