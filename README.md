@@ -68,10 +68,12 @@ Task and model follow Nanda et al. (2023) for comparability:
 The no-LayerNorm and no-bias nature means that the only nonlinearity
 between the post-attention residual and the pre-unembed residual is the
 position-wise ReLU MLP. This makes per-input Jacobian linear in the ReLU
-gate $g(x) \in \{0,1\}^{d_{\text{mlp}}}$ and the exact grid average has the closed closed-form expression
-$$J_{\text{mid}}
+gate $`g(x) \in \{0,1\}^{d_{\text{mlp}}}`$ and the exact grid average has the closed closed-form expression
+```math
+J_{\text{mid}}
 = I + W_{\text{out}}\,\mathrm{diag}(\bar g)\,W_{\text{in}}, \qquad
-\bar g_i = \tfrac{1}{p^2}\textstyle\sum_x g_i(x).$$
+\bar g_i = \tfrac{1}{p^2}\textstyle\sum_x g_i(x).
+```
 Verified against `torch.func.jacrev` in float64 (max relative
 error $0.0$. 
 The grid average includes pairs the model never trained on. It is not a
@@ -84,32 +86,32 @@ checkpoint at $\lambda=1$ (`jtrain` in `results/analysis_wd1.csv`).
 ![Panel A](figures/panel_A.png)
 
 - **Panel A — effective rank collapses across grokking.** Figure repeated from the opening section above. For weight decay parameter $\lambda = 1$, the participation ratio $M$ $\mathrm{PR}(M)$, which is a smooth measure of $M$'s effective dimensionality, falls from $48.4$ (step 0) to $4.87$ (final). A discrete metric  quantifying the same is the hard-threshold rank $r_{90}$, which is the smallest number of leading singular directions needed to carry 90% of the matrix's squared Frobenius energy. $r_{90}$ falls from from $53$ to $6$ over the same window. This overall fall in the effective rank happens through a sharp crash at $t^{*} = 1746$ (first checkpoint
-  with $\mathrm{PR} < 15$), followed by oscillation before settling to $\sim\!5$ near $t_{\text{grok}}$.
+  with $\mathrm{PR} < 15$), followed by oscillation before settling to $`\sim\!5`$ near $t_{\text{grok}}$.
 
 ![Panel B](figures/panel_B.png)
 
 - **Panel B — energy outside the uniform mode condenses into the key
-  frequencies.** The key frequency set $\{1, 2, 18, 38, 44\}$  consists of the 5 modes with the largest Frobenius energies at the final $\lambda{=}1$ checkpoint. This set is then held fixed to allow comparison across all runs and panels. It carries $0.089$ of the Frobenius energy $\lVert M_p\rVert_F^2$ at initialization and $0.725$ at the
+  frequencies.** The key frequency set $`\{1, 2, 18, 38, 44\}`$  consists of the 5 modes with the largest Frobenius energies at the final $\lambda{=}1$ checkpoint. This set is then held fixed to allow comparison across all runs and panels. It carries $0.089$ of the Frobenius energy $\lVert M_p\rVert_F^2$ at initialization and $0.725$ at the
   end; other non-uniform frequencies fall from $0.903$ to $0.096$. 
-  The uniform ($k=0$) fraction rises to 0.79 near step 1900 and peaks at 0.87 at $t_{\text{grok}}$ — the crash from Panel A seen in the Fourier basis. That mode is a logit offset, uniform over all 114 tokens to within 2%. The loss is nearly flat along it: the derivative along a residue-uniform shift is exactly $-\overline{P(\texttt{=})}$ (the mean softmax entry for the never-correct `=` token), which is $|\overline{P(\texttt{=})}| \sim\!10^{-10}$ on the training set from the crash through grokking (`eq_leak.py`).
+  The uniform ($k=0$) fraction rises to 0.79 near step 1900 and peaks at 0.87 at $t_{\text{grok}}$ — the crash from Panel A seen in the Fourier basis. That mode is a logit offset, uniform over all 114 tokens to within 2%. The loss is nearly flat along it: the derivative along a residue-uniform shift is exactly $-\overline{P(\texttt{=})}$ (the mean softmax entry for the never-correct `=` token), which is $`|\overline{P(\texttt{=})}| \sim\!10^{-10}`$ on the training set from the crash through grokking (`eq_leak.py`).
   The fraction then oscillates through grokking and settles at 0.18.
   
 
 ![Panel C](figures/panel_C.png)
 
 - **Panel C — one clock, plus a raw-curve transient that is not on it.**
-  Across $\lambda \in \{0.25, 0.5, 1, 2, 4\}$ (all grok cleanly; none
+  Across $`\lambda \in \{0.25, 0.5, 1, 2, 4\}`$ (all grok cleanly; none
   dropped), the **grokking onset** collapses: $t_{\text{grok}}$ spans
   $972 \to 19065$ ($19.6\times$ in raw $t$) while
-  $\tilde{t}_{\text{grok}} = \eta\lambda\,t_{\text{grok}}$ sits in
-  $3.9$–$5.1$ (mean $4.70$, coefficient of variation $10\%$ — sample s.d.,
-  $n = 5$). The $\tilde{t}$ collapse is consistent with the inverse-$\lambda$ delay laws of Truong et al. (2026a; 2026b), and serves as the reference against which we compare the crashes/transients in our structural metric.
-  The **initial crash**, occuring at raw $t \approx 1$–$2.3$k across the  $\lambda$s, does not collapse. Note the limitation, however: at $\lambda \ge 2$ that crossing coincides with $t_{\text{grok}}$, 
+  $`{\tilde{t}_{\text{grok}} = \eta\lambda\,t_{\text{grok}}}`$ sits in
+  $3.9$–$`5.1`$ (mean $4.70$, coefficient of variation $`10\%`$ — sample s.d.,
+  $n = 5$). The $\tilde{t}$ collapse is consistent with the inverse-$`\lambda`$ delay laws of Truong et al. (2026a; 2026b), and serves as the reference against which we compare the crashes/transients in our structural metric.
+  The **initial crash**, occuring at raw $t \approx 1$–$`2.3`$k across the  $`\lambda`$s, does not collapse. Note the limitation, however: at $\lambda \ge 2$ that crossing coincides with $t_{\text{grok}}$, 
     so those two runs do not independently constrain the early-time clock. 
     The log–log slope of the early crash time against the weight decay ($-0.03\pm0.17$ fit over the 5 weight decay values considered here) is consistent with no $\lambda$-dependence. The settling of $\mathrm{PR}(M)$ to its post-grok value tracks $t_{\text{grok}}$, aligning near
-  $\tilde{t} \approx 4$–$5$.
+  $`{\tilde{t} \approx 4}`$–$`5`$.
 
-| $\lambda$ | $t_{\text{grok}}$ | $\tilde{t}_{\text{grok}} = \eta\lambda\,t_{\text{grok}}$ |
+| $\lambda$ | $t_{\text{grok}}$ | $`{\tilde{t}_{\text{grok}} = \eta\lambda\,t_{\text{grok}}}`$ |
 |---|---|---|
 | 4    | 972   | 3.89 |
 | 2    | 2339  | 4.68 |
@@ -124,10 +126,9 @@ This panel answers the question "is the $\mathrm{PR}(M)$ fall that we observe co
   collapse (Yunis et al.)?"
  The factors of $M = W_U J_{\text{mid}}$ all end up with low ranks 
  ($\mathrm{PR}(W_U)$ falls $60.0 \to 7.0$, $\mathrm{PR}(J_{\text{mid}} - I)$
-  $51.1 \to 5.5$, and $\mathrm{PR}(M)$ $48.4 \to 4.9$), and the factors did *initially* seem to separate meaningfully in *timing*. Denoting with $t^{*}(X)$ the first checkpoint at which $\mathrm{PR}(X) < \theta = 15$,
-  $t^{*}(M) = 1746$ and $t^{*}(J_{\text{mid}} - I) = 1833$ appear to lead against
-  $t^{*}(W_U) = 5107$. However, that lead turns out to be a consequence of the uniform-offset mode once we project it out with $C = I_p - (1/p)\mathbb{1}
-  \mathbb{1}^{\mathsf{T}}$ — $t^{*}(C M_p) = 4411$, which places it more or less at the same spot as $t_{\text{grok}}$.
+  $51.1 \to 5.5$, and $\mathrm{PR}(M)$ $48.4 \to 4.9$), and the factors did *initially* seem to separate meaningfully in *timing*. Denoting with $`t^{*}(X)`$ the first checkpoint at which $\mathrm{PR}(X) < \theta = 15$,
+  $`t^{*}(M) = 1746`$ and $`t^{*}(J_{\text{mid}} - I) = 1833`$ appear to lead against
+  $`t^{*}(W_U) = 5107`$. However, that lead turns out to be a consequence of the uniform-offset mode once we project it out with $`C = I_p - (1/p)\mathbb{1} \mathbb{1}^{\mathsf{T}}`$ — $t^{*}(C M_p) = 4411$, which places it more or less at the same spot as $t_{\text{grok}}$.
   The conclusion is that the large apparent separation observed in the participation ratio was an artifact of the offset rather than the J-specific structure.
 
 ## Limitations
@@ -135,14 +136,13 @@ This panel answers the question "is the $\mathrm{PR}(M)$ fall that we observe co
 - **Single seed.** One run per $\lambda$; the numbers above don't carry no error bar. 
 - **One task, one architecture.** $c = (a+b) \bmod 113$ on a 1-layer,
   no-LayerNorm, no-bias transformer. The closed-form $J_{\text{mid}}$ depends on that architecture: with LayerNorm the averaged Jacobian would have to be estimated.
-- **Threshold-defined onsets.** $t^{*}(X)$ is the first checkpoint with
-  $\mathrm{PR}(X) < \theta$, $\theta = 15$; the $\theta \in
-  \{10, 15, 20\}$ sensitivity is in `results/two_clock_table.csv`. Onsets are
+- **Threshold-defined onsets.** $`t^{*}(X)`$ is the first checkpoint with
+  $\mathrm{PR}(X) < \theta$, $\theta = 15$; the $`\theta \in \{10, 15, 20\}`$ sensitivity is in `results/two_clock_table.csv`. Onsets are
   also quantized by the geometric checkpoint grid (ratio 1.05), so differences below ~5% in $t$ are not resolved. A denser grid would better ascertain crossings.
 - **The offset mode.** Any spectral statistic read through $W_U$ is reported
   raw and centered; only the centered value is interpreted. Raw $\mathrm{PR}$
   in the crash window is dominated by a logit offset that the loss is flat
-  along to within $\sim\!10^{-5}$ of the gradient norm (`eq_leak.py`), so raw
+  along to within $`\sim\!10^{-5}`$ of the gradient norm (`eq_leak.py`), so raw
   crossing times are heavily influenced by the offset.
 - **$\lambda \ge 2$.** For the two fastest runs the early crossing coincides
   with $t_{\text{grok}}$ itself, so those points do not independently constrain
