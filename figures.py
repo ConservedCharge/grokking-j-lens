@@ -156,11 +156,22 @@ def savefig(fig, name: str):
     plt.close(fig)
 
 
+def fig_name(base: str, tag: str) -> str:
+    """Baseline keeps the bare filename the README links to; other tags get a
+    suffix, so running the single-run panels across the sweep cannot clobber
+    figures/panel_A.png et al."""
+    return base if tag == BASELINE else f"{base}_{tag}"
+
+
+def lam(tag: str) -> float:
+    return config(tag)["WEIGHT_DECAY"]
+
+
 # --- captions (paste verbatim into the README) --------------------
 CAP_A = (
     "**Panel A — effective rank as an order parameter.** Participation ratio "
     "PR(M) of the singular values of M = W_U J_mid (right axis, {verm}) against "
-    "train/test accuracy (left axis) over training at lambda=1. PR is "
+    "train/test accuracy (left axis) over training at lambda={lam:g}. PR is "
     "scale-invariant, so its collapse from ~{pr0:.0f} to ~{pr1:.0f} is not an "
     "artifact of weight-decay norm shrinkage: it tracks condensation of the "
     "J-lens map onto a low-dimensional subspace, coincident with generalization "
@@ -170,7 +181,7 @@ CAP_B = (
     "**Panel B — Fourier energy fractions of M_p.** Fraction of ||M_p||_F^2 "
     "carried by the frozen key frequencies {keys} (top-5 at the final lambda=1 "
     "checkpoint), all other non-uniform frequencies, and the uniform (k = 0) "
-    "component, over training at lambda=1. Energy outside the uniform mode "
+    "component, over training at lambda={lam:g}. Energy outside the uniform mode "
     "migrates from 'other' into the key set as the model groks; the uniform "
     "(k = 0) fraction bulges transiently mid-training before relaxing. Vertical "
     "dashed line: t_grok = {tg:.0f}."
@@ -182,7 +193,7 @@ CAP_C = (
 )
 CAP_D = (
     "**Panel D — the W_U control.** Participation ratio of the three factors of "
-    "M = W_U J_mid at lambda=1: the unembedding weight PR(W_U) (parameter space), "
+    "M = W_U J_mid at lambda={lam:g}: the unembedding weight PR(W_U) (parameter space), "
     "the pure MLP Jacobian PR(J_mid - I) (function space: it depends on the data "
     "through the mean gate g_bar), and the J-lens observable PR(M). Fourth curve: "
     "PR(C M_p), the residue-restricted observable with the softmax offset mode "
@@ -232,11 +243,12 @@ def panel_A(tag: str):
     l1, la1 = ax.get_legend_handles_labels()
     l2, la2 = axr.get_legend_handles_labels()
     ax.legend(l1 + l2, la1 + la2, loc="center left")
-    ax.set_title(r"Accuracy vs participation ratio ($\lambda=1$)")
-    savefig(fig, "panel_A")
+    ax.set_title(rf"Accuracy vs participation ratio ($\lambda={lam(tag):g}$)")
+    savefig(fig, fig_name("panel_A", tag))
     # pr1 = post-grok steady value (final ckpt), not the transient dip near t~1700
     return CAP_A.format(
-        verm=OI["verm"], pr0=an["PR"].max(), pr1=an["PR"][-1], tg=tg or float("nan")
+        verm=OI["verm"], pr0=an["PR"].max(), pr1=an["PR"][-1], tg=tg or float("nan"),
+        lam=lam(tag),
     )
 
 
@@ -262,9 +274,11 @@ def panel_B(tag: str):
     rug(ax, an["step"], alpha=0.3)
     grok_line(ax, tg)
     ax.legend(loc="center left")
-    ax.set_title(r"Fourier energy fractions of $M_p$ ($\lambda=1$)")
-    savefig(fig, "panel_B")
-    return CAP_B.format(keys=keys, tg=tg or float("nan"))
+    ax.set_title(rf"Fourier energy fractions of $M_p$ ($\lambda={lam(tag):g}$)")
+    savefig(fig, fig_name("panel_B", tag))
+    # the key set stays frozen at its lambda=1 definition for every tag, so the
+    # "final lambda=1 checkpoint" in CAP_B is literal, not this run's lambda.
+    return CAP_B.format(keys=keys, tg=tg or float("nan"), lam=lam(tag))
 
 
 def panel_C(tags: list[str]):
@@ -321,7 +335,9 @@ def panel_C(tags: list[str]):
         f"t_grok spans {raw.min():.0f}→{raw.max():.0f} steps in raw t "
         f"({raw.max()/raw.min():.1f}x) but only t̃ in {tg_all.min():.1f}–"
         f"{tg_all.max():.1f} (mean {tg_all.mean():.2f}, "
-        f"{100*tg_all.std()/tg_all.mean():.0f}% spread) under t̃ = eta*lambda*t, and "
+        # sample s.d. (ddof=1), matching the CV quoted in the README's Panel C
+        f"{100*tg_all.std(ddof=1)/tg_all.mean():.0f}% spread, sample s.d.) "
+        "under t̃ = eta*lambda*t, and "
         "the sharp PR(M) drop to its post-grok value (≈5) aligns across all lambda "
         "near t̃ ≈ 4–5. The early PR(M) shoulder (≈30, at raw t ≈ 30–100) does not "
         "collapse: it fans out in t̃, being set by raw optimization steps rather "
@@ -363,13 +379,13 @@ def panel_D(tag: str):
     rug(ax, cw["step"], alpha=0.3)
     grok_line(ax, tg)
     ax.legend(loc="lower left", fontsize=8)
-    ax.set_title(r"PR decomposition of $M = W_U J_{mid}$ ($\lambda=1$)")
-    savefig(fig, "panel_D")
+    ax.set_title(rf"PR decomposition of $M = W_U J_{{mid}}$ ($\lambda={lam(tag):g}$)")
+    savefig(fig, fig_name("panel_D", tag))
 
     ts = {k: t_star(s, pr) for k, (_, s, pr, _, _) in
           zip(("WU", "Jm", "M", "CMp"), curves)}
     return CAP_D.format(
-        theta=THETA, tg=tg or float("nan"),
+        theta=THETA, tg=tg or float("nan"), lam=lam(tag),
         wu0=cw["PR_WU"][0], wu1=cw["PR_WU"][-1],
         jm0=cw["PR_Jmlp"][0], jm1=cw["PR_Jmlp"][-1],
         m0=cw["PR_M"][0], m1=cw["PR_M"][-1],
@@ -379,21 +395,46 @@ def panel_D(tag: str):
 
 
 if __name__ == "__main__":
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--tag",
+        action="append",
+        help=f"tag for the single-run panels A/B/D (repeatable); default {BASELINE}",
+    )
+    ap.add_argument(
+        "--all",
+        action="store_true",
+        help="run panels A/B/D for every tag with a results/analysis_*.csv",
+    )
+    args = ap.parse_args()
+
     style()
     tags = sorted(
         p.stem.replace("analysis_", "") for p in RESULTS.glob("analysis_*.csv")
     )
     print(f"tags found: {tags}")
 
-    print("\n" + panel_A(BASELINE))
-    print("\n" + panel_B(BASELINE))
+    # Panel C is the sweep panel and always spans every tag; A/B/D are per-run.
+    single = tags if args.all else (args.tag or [BASELINE])
+    unknown = [t for t in single if t not in tags]
+    if unknown:
+        raise SystemExit(f"no results/analysis_<tag>.csv for {unknown}; found {tags}")
 
-    need_D = [f"control_wu_{BASELINE}.csv", f"checks_{BASELINE}.csv"]
-    missing_D = [f for f in need_D if not (RESULTS / f).exists()]
-    if not missing_D:
-        print("\n" + panel_D(BASELINE))
-    else:
-        print(f"\n[panel_D skipped: missing {missing_D} — run control_wu.py / checks.py]")
+    for tag in single:
+        print("\n" + panel_A(tag))
+        print("\n" + panel_B(tag))
+
+        need_D = [f"control_wu_{tag}.csv", f"checks_{tag}.csv"]
+        missing_D = [f for f in need_D if not (RESULTS / f).exists()]
+        if not missing_D:
+            print("\n" + panel_D(tag))
+        else:
+            print(
+                f"\n[panel_D skipped for {tag}: missing {missing_D} — "
+                "run control_wu.py / checks.py]"
+            )
 
     if len(tags) >= 2:
         print("\n" + panel_C(tags))
